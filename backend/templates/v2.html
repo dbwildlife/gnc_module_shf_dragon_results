@@ -247,6 +247,7 @@
     const programGeoJSON = L.geoJSON(programDetails, { style: style })
 
     map.addLayer(programGeoJSON)
+    map.fitBounds(programGeoJSON.getBounds())
     title = programDetails.features[0].properties.title
     titleUpdate()
   }
@@ -331,7 +332,7 @@
         click: zoomToFeature
       })
       map.addLayer(areas)
-      map.fitBounds(areas.getBounds())
+      //map.fitBounds(areas.getBounds())
     }
     return getData()
   }
