@@ -63,7 +63,7 @@
           <div>
             <h2 class="title">Nombre d'observations<br>par année</h2>
             <!-- Chart component -->
-            <canvas id="chartJsBarChart" width="500" height="300" aria-label="bar Chart" role="img"></canvas>
+            <canvas id="chartJsBarChart" width="500" height="300" aria-label="Graphique en barres" role="img"></canvas>
           </div>
           <!-- Taxa list component -->
            <h2 class="title">Liste des espèces</h2>
@@ -72,7 +72,7 @@
         <div class="col-8 px-0 d-flex flex-column">
           <h2 class="title">Nombre d'observations<br>par département</h2>
           <!-- Map component -->
-          <div id="map" class="custom-popup" style="flex: 1 1 0; min-height: 0;">map</div>
+          <div id="map" class="custom-popup" style="flex: 1 1 0; min-height: 0;"></div>
         </div>
       </div>
     </div>
@@ -105,12 +105,17 @@
   const removeEmpty = (obj) => {
     return Object.fromEntries(Object.entries(obj).filter(([_, v]) => v != null));
   }
+  // escape HTML to prevent XSS from API data
+  const escapeHtml = (str) => {
+    return String(str ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
   // url Updated
   const urlUpdate = () => {
     const paramsObject = removeEmpty({ cd_nom: cdNom, id_program: idProgram })
     const params = new URLSearchParams(paramsObject)
     const currentParams =  new URLSearchParams(location.search)
-    console.log('URLUPDATE', currentParams, !currentParams.has('id_program'))
     if (!currentParams.has('id_program')) {
       location.search = params;
     }
@@ -163,7 +168,7 @@
       }
     }
     programDetails = await programDetailsResponse.json()
-    programGeoJSON = L.geoJSON(programDetails, { style: style })
+    const programGeoJSON = L.geoJSON(programDetails, { style: style })
 
     map.addLayer(programGeoJSON)
     title = programDetails.features[0].properties.title
@@ -211,8 +216,9 @@
       layer.bringToFront()
     }
     const resetHighlight = (e) => {
-      layer.resetStyle()
-      info.update()
+      if (areas) {
+        areas.resetStyle(e.target)
+      }
     }
     const zoomToFeature = (e) => {
       map.fitBounds(e.target.getBounds())
@@ -220,7 +226,7 @@
 
     const onEachFeature = (feature, layer) => {
       layer.bindPopup(
-        `<h5>${feature.properties.area_name}</h5>
+        `<h5>${escapeHtml(feature.properties.area_name)}</h5>
           <p>
             <dl>
               <dt>Nombre de taxons</dt>
@@ -301,8 +307,7 @@
     const response = await fetch(url)
     const jsonResp = await response.json()
 
-    const a = document.createElement('a')
-    jsonResp.sort((a, b) => { 
+    jsonResp.sort((a, b) => {
       const tax_a = a.nom_vern ? a.nom_vern : a.lb_nom;
       const tax_b = b.nom_vern ? b.nom_vern : b.lb_nom;
       return tax_a.localeCompare(tax_b);
@@ -311,20 +316,24 @@
       const taxon = taxaList.filter(e => e.cd_nom == i.cd_nom)[0]
       const a = document.createElement('a')
       a.setAttribute('class', `list-group-item list-group-item-action flex-column align-items-start ${i.cd_nom === parseInt(cdNom) ? 'active' : ''}`);
-      // a.setAttribute();
       a.setAttribute('data-id', i.cd_nom)
-      a.setAttribute('onclick', 'speciesSelector(this);')
+      a.href = '#'
+      a.addEventListener('click', (e) => { e.preventDefault(); speciesSelector(a); })
 
+      const mediaId = taxon?.medias?.[0]?.id_media
+      const imgSrc = mediaId
+        ? `${baseTaxhubApiUrl}/tmedias/thumbnail/${mediaId}?h=80`
+        : 'data:image/gif;base64,R0lGODlhAQABAAAAACw='
       a.innerHTML = `
         <div class="d-flex">
   <div class="flex-shrink-0">
-    <img class="img-thumbnail" src="${baseTaxhubApiUrl}/tmedias/thumbnail/${taxon.medias[0]?.id_media}?h=80" width="80" height="80" alt="photo" loading="lazy" >
+    <img class="img-thumbnail" src="${imgSrc}" width="80" height="80" alt="photo de ${escapeHtml(i.nom_vern || i.lb_nom)}" loading="lazy" onerror="this.style.visibility='hidden'">
   </div>
   <div class="flex-grow-1 ms-3">
-    <h5 class="mb-1">${i.nom_vern}</h5>
-            <small>${i.lb_nom}</small>
-            <p class="mb-1">Espèce observée <strong>${i.count_occtax}</strong> fois</p>
-            <small>Dernière observation le ${i.last_data}</small>
+    <h5 class="mb-1">${escapeHtml(i.nom_vern)}</h5>
+            <small>${escapeHtml(i.lb_nom)}</small>
+            <p class="mb-1">Espèce observée <strong>${escapeHtml(i.count_occtax)}</strong> fois</p>
+            <small>Dernière observation le ${escapeHtml(i.last_data)}</small>
   </div>
 </div>
         `;
