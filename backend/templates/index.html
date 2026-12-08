@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#1a1d20" />
+  <meta name="theme-color" content="#121212" />
   <title>Résultats de synthese</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"
     integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous" />
@@ -13,6 +13,10 @@
   <link href="https://fonts.cdnfonts.com/css/titan-one" rel="stylesheet">
                 
   <style>
+    body {
+      background-color: #121212;
+    }
+
     .wrapper {
       flex: 1;
     }
@@ -263,7 +267,7 @@
   // map data loading
   const loadMapData = (signal) => {
     const getColor = (d) => {
-      return d > 100 ? '#800026' : d > 50 ? '#BD0026' : d > 20 ? '#E31A1C' : d > 10 ? '#FC4E2A' : d > 5 ? '#FD8D3C' : d > 2 ? '#FEB24C' : d >= 1 ? '#FED976' : '#DDDDDD'
+      return d > 500 ? '#430014' : d > 100 ? '#800026' : d > 50 ? '#BD0026' : d > 20 ? '#E31A1C' : d > 10 ? '#FC4E2A' : d > 5 ? '#FD8D3C' : d > 2 ? '#FEB24C' : d >= 1 ? '#FED976' : '#DDDDDD'
     }
     const style = (feature) => {
       return {
@@ -279,7 +283,7 @@
       var layer = e.target
 
       layer.setStyle({
-        weight: 5,
+        weight: 2,
         color: '#666',
         dashArray: '',
         fillOpacity: 0.7
