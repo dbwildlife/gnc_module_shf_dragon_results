@@ -57,6 +57,26 @@ def index():
     )
 
 
+@blueprint.route("/v2", methods=["GET"])
+def v2():
+    id_program = request.args.get("id_program")
+    taxonomy_list: int = 100
+    if id_program:
+        taxonomy_list = (
+            ProgramsModel.query.filter(
+                ProgramsModel.id_program == id_program
+            ).first()
+        ).taxonomy_list
+    return render_template(
+        "v2.html",
+        api_taxhub=API_TAXHUB,
+        default_program=DEFAULT_PROGRAM,
+        area_type=AREA_TYPE_ID,
+        taxonomy_list=taxonomy_list,
+    )
+
+
+
 @blueprint.route("/area_types/list", methods=["GET"])
 def get_area_types():
     return [item.as_dict() for item in BibAreasTypes.query.all()]
@@ -83,7 +103,7 @@ def get_map_synthesis():
     # }
     # obs_args = {**obs_args, **validation_args}
 
-    start_year = datetime.date.today().year - 20
+    start_year = int(request.args.get("start_year", default=datetime.date.today().year - 20))
     cd_nom = request.args.get("cd_nom")
     # is_valid = request.args.get("is_valid", default=AREA_TYPE_ID)
     id_program = request.args.get("id_program")
@@ -119,6 +139,7 @@ def get_map_synthesis():
             LAreas.area_code,
             func.count(distinct(ObservationModel.cd_nom)).label("count_taxa"),
             func.count(ObservationModel.id_observation).label("count_occtax"),
+            func.round(func.avg(ObservationModel.count),2).label("avg_count"),
             func.st_asgeojson(func.st_transform(LAreas.geom, 4326)).label("geometry"),
         )
     )
@@ -133,9 +154,9 @@ def get_map_synthesis():
     return jsonify(FeatureCollection(geojson_features))
 
 
-@blueprint.route("/synthesis/chart", methods=["GET"])
+@blueprint.route("/synthesis/chart/obs_by_year", methods=["GET"])
 def get_chart_synthesis():
-    start_year = datetime.date.today().year - 20
+    start_year = int(request.args.get("start_year", default=datetime.date.today().year - 20))
     cd_nom = request.args.get("cd_nom")
     id_program = request.args.get("id_program")
 
@@ -174,9 +195,43 @@ def get_chart_synthesis():
     return jsonify([item._asdict() for item in query.all()])
 
 
+
+@blueprint.route("/synthesis/chart/classified_areas", methods=["GET"])
+def get_chart_synthesis_classified_areas():
+    start_year = int(request.args.get("start_year", default=datetime.date.today().year - 20))
+    cd_nom = request.args.get("cd_nom")
+    id_program = request.args.get("id_program")
+    id_type = request.args.get("id_type", default=AREA_TYPE_ID)
+    n = int(request.args.get("n", default=10))
+
+    query = (
+        db.session.query(
+            LAreas.area_name.label("label"),
+            func.max(ObservationModel.count).label("max_count"),
+        )
+        .select_from(LAreas)
+        .filter(LAreas.id_type == id_type)
+        .outerjoin(
+            ObservationModel,
+            LAreas.geom.st_intersects(
+                func.ST_Transform(ObservationModel.geom, LAREAS_SRID)
+            ),
+        )
+        .filter(func.extract("year", ObservationModel.date) >= start_year)
+        .group_by(LAreas.id_area, LAreas.area_name)
+    )
+
+    if id_program:
+        query = query.filter(ObservationModel.id_program == id_program)
+    if cd_nom:
+        query = query.filter(ObservationModel.cd_nom == cd_nom)
+
+    query = query.order_by(func.max(ObservationModel.count).desc()).limit(n)
+    return jsonify([item._asdict() for item in query.all()])
+
 @blueprint.route("/synthesis/list", methods=["GET"])
 def getList():
-    start_year = datetime.date.today().year - 20
+    start_year = int(request.args.get("start_year", default=datetime.date.today().year - 20))
     cd_nom = request.args.get("cd_nom")
     id_program = request.args.get("id_program")
 

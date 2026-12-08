@@ -342,8 +342,10 @@
           labels: items.map((i) => i.label),
           datasets: [{
             label: 'Répartition annuelle des données',
-            data: items.map((i) => i.count_occtax)
-          }]
+            data: items.map((i) => i.count_occtax),
+            backgroundColor: '#e96356',
+            borderRadius: 6
+          }],
         },
         options: {
           scales: {
@@ -364,7 +366,7 @@
     }
     const getData = async () => {
       const params = new URLSearchParams(removeEmpty({ cd_nom: cdNom, id_program: idProgram }))
-      const url = `${baseApiUrl}/api/results/synthesis/chart?${params}`
+      const url = `${baseApiUrl}/api/results/synthesis/chart/obs_by_year?${params}`
       const jsonResp = await fetchJson(url, { signal })
       const tmpChart = Chart.getChart('chartJsBarChart');
       if (tmpChart) {
