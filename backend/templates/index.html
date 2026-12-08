@@ -9,6 +9,8 @@
     integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <link href="https://fonts.cdnfonts.com/css/titan-one" rel="stylesheet">
+                
   <style>
     .wrapper {
       flex: 1;
@@ -45,6 +47,11 @@
       border: none;
       box-shadow: none;
     }
+
+    .title {
+      color: #FABC8F;
+      font-family: 'Titan One', sans-serif;
+    }
   </style>
 </head>
 
@@ -54,15 +61,18 @@
       <div class="row d-flex h-100">
         <div class="col-4 d-flex flex-column overflow-y h-100">
           <div>
+            <h2 class="title">Nombre d'observations<br>par année</h2>
             <!-- Chart component -->
             <canvas id="chartJsBarChart" width="500" height="300" aria-label="bar Chart" role="img"></canvas>
           </div>
           <!-- Taxa list component -->
-          <div id='taxaList' class="list-group h-100 overflow-auto" style="max-height: 100% !important;"></div>
+           <h2 class="title">Liste des espèces</h2>
+          <div id="taxaList" class="list-group h-100 overflow-auto" style="max-height: 100% !important;"></div>
         </div>
-        <div class="col-8 px-0 align-items-stretch">
+        <div class="col-8 px-0 d-flex flex-column">
+          <h2 class="title">Nombre d'observations<br>par département</h2>
           <!-- Map component -->
-          <div id="map" class="custom-popup h-100">map</div>
+          <div id="map" class="custom-popup" style="flex: 1 1 0; min-height: 0;">map</div>
         </div>
       </div>
     </div>
@@ -162,9 +172,9 @@
 
   // init leaflet map
   const initMap = () => {
-    map = L.map('map').setView([48.84435, 2.35588], 18)
-    //tileLayerUrl='https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.{ext}'
-    const tileLayerUrl = '//a.tile.openstreetmap.fr/hot/{z}/{x}/{y}{r}.{ext}'
+    map = L.map('map').setView([48.84435, 2.35588], 16)
+    const tileLayerUrl='https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.{ext}'
+    //const tileLayerUrl = '//a.tile.openstreetmap.fr/hot/{z}/{x}/{y}{r}.{ext}'
     L.tileLayer(tileLayerUrl, {
       minZoom: 0,
       maxZoom: 20,
