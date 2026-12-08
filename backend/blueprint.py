@@ -1,5 +1,6 @@
 import datetime
 import json
+from functools import lru_cache
 
 from flask import Blueprint, current_app, jsonify, render_template, request
 from geojson import Feature, FeatureCollection
@@ -15,69 +16,99 @@ from .ref_geo.models import BibAreasTypes, LAreas
 
 blueprint = Blueprint("results_url", __name__, template_folder="templates")
 
+DEFAULT_TAXONOMY_LIST = 100
+DEFAULT_AREA_TYPE_CODE = "DEP_SIMP"
+DEFAULT_SRID = 2154
 
-LAREAS_SRID = LAreas.query.first().geom.srid or 2154
 
-ID_OBS_MODULE = TModules.query.filter(TModules.name == "observations").first()
+def _get_int_arg(name: str, default: int) -> int:
+    """Lit un paramètre entier de la query string, avec valeur par défaut."""
+    raw = request.args.get(name)
+    if raw is None:
+        return default
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return default
 
-DEFAULT_PROGRAM = current_app.config.get(
-    "RESULTS_DEFAULT_PROGRAM",
-    (
+
+@lru_cache(maxsize=1)
+def _lareas_srid() -> int:
+    area = LAreas.query.first()
+    return area.geom.srid if area is not None else DEFAULT_SRID
+
+
+@lru_cache(maxsize=1)
+def _default_area_type_id() -> int:
+    type_code = current_app.config.get("RESULTS_DEFAULT_AREA_TYPE", DEFAULT_AREA_TYPE_CODE)
+    area_type = (
+        BibAreasTypes.query.filter(BibAreasTypes.type_code == type_code).first()
+    )
+    if area_type is None:
+        raise RuntimeError(f"Type d'aire introuvable pour le code '{type_code}'")
+    return area_type.id_type
+
+
+@lru_cache(maxsize=1)
+def _default_program() -> int:
+    id_program = current_app.config.get("RESULTS_DEFAULT_PROGRAM")
+    if id_program is not None:
+        return id_program
+    module = TModules.query.filter(TModules.name == "observations").first()
+    program = (
         ProgramsModel.query.filter(
-            and_(ProgramsModel.is_active, ProgramsModel.module == ID_OBS_MODULE)
+            and_(ProgramsModel.is_active, ProgramsModel.module == module)
         ).first()
-    ).id_program,
-)
+        if module is not None
+        else None
+    )
+    if program is None:
+        raise RuntimeError(
+            "Aucun programme actif trouvé pour le module 'observations'"
+        )
+    return program.id_program
 
-print(f"DEFAULT_PROGRAM {ID_OBS_MODULE} {DEFAULT_PROGRAM}")
 
-DEFAULT_AREA_TYPE = current_app.config.get("RESULTS_DEFAULT_AREA_TYPE", "DEP_SIMP")
+def _taxonomy_list_for(id_program: str | None) -> int:
+    if not id_program:
+        return DEFAULT_TAXONOMY_LIST
+    program = (
+        ProgramsModel.query.filter(ProgramsModel.id_program == id_program).first()
+    )
+    return program.taxonomy_list if program is not None else DEFAULT_TAXONOMY_LIST
 
-AREA_TYPE_ID = (
-    BibAreasTypes.query.filter(BibAreasTypes.type_code == DEFAULT_AREA_TYPE).first()
-).id_type
+
+def _apply_observation_filters(query, id_program=None, cd_nom=None):
+    """Applique les filtres communs sur les observations."""
+    if id_program:
+        query = query.filter(ObservationModel.id_program == id_program)
+    if cd_nom:
+        query = query.filter(ObservationModel.cd_nom == cd_nom)
+    return query
+
+
+def _render(template: str):
+    return render_template(
+        template,
+        api_taxhub=API_TAXHUB,
+        default_program=_default_program(),
+        area_type=_default_area_type_id(),
+        taxonomy_list=_taxonomy_list_for(request.args.get("id_program")),
+    )
 
 
 @blueprint.route("/", methods=["GET"])
 def index():
-    id_program = request.args.get("id_program")
-    taxonomy_list: int = 100
-    if id_program:
-        taxonomy_list = (
-            ProgramsModel.query.filter(
-                ProgramsModel.id_program == id_program
-            ).first()
-        ).taxonomy_list
-    return render_template(
-        "index.html",
-        api_taxhub=API_TAXHUB,
-        default_program=DEFAULT_PROGRAM,
-        area_type=AREA_TYPE_ID,
-        taxonomy_list=taxonomy_list,
-    )
+    return _render("index.html")
 
 
 @blueprint.route("/v2", methods=["GET"])
 def v2():
-    id_program = request.args.get("id_program")
-    taxonomy_list: int = 100
-    if id_program:
-        taxonomy_list = (
-            ProgramsModel.query.filter(
-                ProgramsModel.id_program == id_program
-            ).first()
-        ).taxonomy_list
-    return render_template(
-        "v2.html",
-        api_taxhub=API_TAXHUB,
-        default_program=DEFAULT_PROGRAM,
-        area_type=AREA_TYPE_ID,
-        taxonomy_list=taxonomy_list,
-    )
-
+    return _render("v2.html")
 
 
 @blueprint.route("/area_types/list", methods=["GET"])
+@json_resp
 def get_area_types():
     return [item.as_dict() for item in BibAreasTypes.query.all()]
 
@@ -85,92 +116,85 @@ def get_area_types():
 @blueprint.route("/areas/list", methods=["GET"])
 @json_resp
 def get_areas():
-    id_type = request.args.get("id_type", default=AREA_TYPE_ID)
-    query = LAreas.query.filter(LAreas.id_type == id_type)
-    for item in query.all():
-        print(dir(item))
+    id_type = _get_int_arg("id_type", _default_area_type_id())
+    areas = LAreas.query.filter(LAreas.id_type == id_type).all()
     return {
         "type": "FeatureCollection",
-        "features": [item.as_geofeature() for item in query.all()],
+        "features": [item.as_geofeature() for item in areas],
     }
 
 
 @blueprint.route("/synthesis/map", methods=["GET"])
 def get_map_synthesis():
-    # obs_args = {key: args[key] for key in ["id_observation", "cd_nom"] if key in args}
-    # validation_args = {
-    #     key: args[key] for key in args.keys() if key.startswith("date") if key in args
-    # }
-    # obs_args = {**obs_args, **validation_args}
-
-    start_year = int(request.args.get("start_year", default=datetime.date.today().year - 20))
+    start_year = _get_int_arg(
+        "start_year", datetime.date.today().year - 20
+    )
     cd_nom = request.args.get("cd_nom")
-    # is_valid = request.args.get("is_valid", default=AREA_TYPE_ID)
     id_program = request.args.get("id_program")
     id_area = request.args.get("id_area")
-    id_type = request.args.get("id_type", default=AREA_TYPE_ID)
+    id_type = _get_int_arg("id_type", _default_area_type_id())
 
-    # last_n_years=
+    # Le filtre sur l'année étant appliqué systématiquement, la jointure
+    # est traitée comme une jointure interne : seules les zones ayant des
+    # observations sur la période apparaissent dans la synthèse.
     query = (
         LAreas.query.filter(LAreas.id_type == id_type)
-        .outerjoin(
+        .join(
             ObservationModel,
-            LAreas.geom.st_intersects(
-                func.ST_Transform(ObservationModel.geom, LAREAS_SRID)
+            and_(
+                LAreas.geom.st_intersects(
+                    func.ST_Transform(ObservationModel.geom, _lareas_srid())
+                ),
+                func.extract("year", ObservationModel.date) >= start_year,
             ),
         )
-        .outerjoin(Taxref, ObservationModel.cd_nom == Taxref.cd_nom)
-        # .filter(LAreas.enable)
     )
 
-    if id_program:
-        query = query.filter(ObservationModel.id_program == id_program)
     if id_area:
         query = query.filter(LAreas.id_area == id_area)
-    if cd_nom:
-        query = query.filter(ObservationModel.cd_nom == cd_nom)
 
-    query = (
-        query.filter(func.extract("year", ObservationModel.date) >= start_year)
-        .group_by(LAreas.id_area)
-        .values(
-            LAreas.id_area,
-            LAreas.area_name,
-            LAreas.area_code,
-            func.count(distinct(ObservationModel.cd_nom)).label("count_taxa"),
-            func.count(ObservationModel.id_observation).label("count_occtax"),
-            func.round(func.avg(ObservationModel.count),2).label("avg_count"),
-            func.st_asgeojson(func.st_transform(LAreas.geom, 4326)).label("geometry"),
-        )
+    query = _apply_observation_filters(query, id_program=id_program, cd_nom=cd_nom)
+
+    query = query.group_by(LAreas.id_area).values(
+        LAreas.id_area,
+        LAreas.area_name,
+        LAreas.area_code,
+        func.count(distinct(ObservationModel.cd_nom)).label("count_taxa"),
+        func.count(ObservationModel.id_observation).label("count_occtax"),
+        func.round(func.avg(ObservationModel.count), 2).label("avg_count"),
+        func.st_asgeojson(func.st_transform(LAreas.geom, 4326)).label("geometry"),
     )
 
     geojson_features = []
     for item in query:
         dict_item = item._asdict()
         geometry = json.loads(dict_item.pop("geometry"))
-        id_area = dict_item.pop("id_area")
-        feature = Feature(geometry=geometry, properties=dict_item, id=id_area)
+        feature_id = dict_item.pop("id_area")
+        feature = Feature(geometry=geometry, properties=dict_item, id=feature_id)
         geojson_features.append(feature)
     return jsonify(FeatureCollection(geojson_features))
 
 
 @blueprint.route("/synthesis/chart/obs_by_year", methods=["GET"])
 def get_chart_synthesis():
-    start_year = int(request.args.get("start_year", default=datetime.date.today().year - 20))
+    start_year = _get_int_arg(
+        "start_year", datetime.date.today().year - 20
+    )
     cd_nom = request.args.get("cd_nom")
     id_program = request.args.get("id_program")
 
-    delta = ObservationModel.query.filter(
-        func.extract("year", ObservationModel.date) >= start_year
-    ).values(
-        func.min(func.extract("year", ObservationModel.date)).label("min"),
-        func.max(func.extract("year", ObservationModel.date)).label("max"),
+    delta = (
+        db.session.query(
+            func.min(func.extract("year", ObservationModel.date)).label("min"),
+            func.max(func.extract("year", ObservationModel.date)).label("max"),
+        )
+        .filter(func.extract("year", ObservationModel.date) >= start_year)
+        .first()
     )
+    if delta is None or delta.min is None or delta.max is None:
+        return jsonify([])
 
-    for d in delta:
-        data = d
-        break
-    date_list = func.generate_series(data.min, data.max).alias("label")
+    date_list = func.generate_series(delta.min, delta.max).alias("label")
     label = column("label")
     query = (
         db.session.query(
@@ -179,30 +203,27 @@ def get_chart_synthesis():
             func.count(ObservationModel.id_observation).label("count_occtax"),
         )
         .select_from(date_list)
-        .outerjoin(
+        .join(
             ObservationModel,
             label == func.extract("year", ObservationModel.date),
         )
-        .filter(func.extract("year", ObservationModel.date) >= start_year)
         .group_by(label)
         .order_by(label)
     )
 
-    if id_program:
-        query = query.filter(ObservationModel.id_program == id_program)
-    if cd_nom:
-        query = query.filter(ObservationModel.cd_nom == cd_nom)
+    query = _apply_observation_filters(query, id_program=id_program, cd_nom=cd_nom)
     return jsonify([item._asdict() for item in query.all()])
-
 
 
 @blueprint.route("/synthesis/chart/classified_areas", methods=["GET"])
 def get_chart_synthesis_classified_areas():
-    start_year = int(request.args.get("start_year", default=datetime.date.today().year - 20))
+    start_year = _get_int_arg(
+        "start_year", datetime.date.today().year - 20
+    )
     cd_nom = request.args.get("cd_nom")
     id_program = request.args.get("id_program")
-    id_type = request.args.get("id_type", default=AREA_TYPE_ID)
-    n = int(request.args.get("n", default=10))
+    id_type = _get_int_arg("id_type", _default_area_type_id())
+    n = _get_int_arg("n", 10)
 
     query = (
         db.session.query(
@@ -211,27 +232,29 @@ def get_chart_synthesis_classified_areas():
         )
         .select_from(LAreas)
         .filter(LAreas.id_type == id_type)
-        .outerjoin(
+        .join(
             ObservationModel,
-            LAreas.geom.st_intersects(
-                func.ST_Transform(ObservationModel.geom, LAREAS_SRID)
+            and_(
+                LAreas.geom.st_intersects(
+                    func.ST_Transform(ObservationModel.geom, _lareas_srid())
+                ),
+                func.extract("year", ObservationModel.date) >= start_year,
             ),
         )
-        .filter(func.extract("year", ObservationModel.date) >= start_year)
         .group_by(LAreas.id_area, LAreas.area_name)
     )
 
-    if id_program:
-        query = query.filter(ObservationModel.id_program == id_program)
-    if cd_nom:
-        query = query.filter(ObservationModel.cd_nom == cd_nom)
+    query = _apply_observation_filters(query, id_program=id_program, cd_nom=cd_nom)
 
     query = query.order_by(func.max(ObservationModel.count).desc()).limit(n)
     return jsonify([item._asdict() for item in query.all()])
 
+
 @blueprint.route("/synthesis/list", methods=["GET"])
-def getList():
-    start_year = int(request.args.get("start_year", default=datetime.date.today().year - 20))
+def get_synthesis_list():
+    start_year = _get_int_arg(
+        "start_year", datetime.date.today().year - 20
+    )
     cd_nom = request.args.get("cd_nom")
     id_program = request.args.get("id_program")
 
@@ -249,9 +272,5 @@ def getList():
         .order_by(func.count(ObservationModel.id_observation).desc())
     )
 
-    if id_program:
-        query = query.filter(ObservationModel.id_program == id_program)
-    if cd_nom:
-        query = query.filter(ObservationModel.cd_nom == cd_nom)
-
+    query = _apply_observation_filters(query, id_program=id_program, cd_nom=cd_nom)
     return jsonify([row._asdict() for row in query.all()])
