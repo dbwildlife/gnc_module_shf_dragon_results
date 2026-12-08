@@ -4,6 +4,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#1a1d20" />
   <title>Résultats de synthese</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"
     integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous" />
@@ -52,27 +53,81 @@
       color: #FABC8F;
       font-family: 'Titan One', sans-serif;
     }
+
+    .loading-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.35);
+      z-index: 1100;
+    }
+
+    .taxon-thumb,
+    .taxon-thumb-placeholder {
+      display: block;
+      height: 100px;
+      aspect-ratio: 1 / 1;
+      width: auto;
+      margin: 0;
+      padding: 0;
+      border: none;
+      border-radius: 0;
+      object-fit: cover;
+    }
+
+    .taxon-thumb-placeholder {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .taxon-thumb-placeholder svg {
+      width: 40%;
+      height: 40%;
+    }
+
+    #taxaList {
+      min-height: 0;
+    }
   </style>
 </head>
 
 <body class="d-flex flex-column vh-100">
+  <!-- Camera off by scarlab (MIT) — https://www.svgrepo.com/svg/507969/camera-off/ -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol viewBox="0 0 24 24" fill="none" id="svgrepo-507969">
+    <path opacity="0.1" d="M3 16V9C3 7.89543 3.89543 7 5 7C5.32298 7 5.63563 7.11376 5.8831 7.32131L10 10.7742L9.83695 10.9212C9.31863 11.4604 9 12.193 9 12.9999C9 14.6568 10.3431 15.9999 12 15.9999C13.0011 15.9999 13.8876 15.5096 14.4326 14.756L14.5415 14.5832L20.8254 19.8535C20.8847 19.9033 20.8495 20 20.7721 20H7C5.11438 20 4.17157 20 3.58579 19.4142C3 18.8284 3 17.8856 3 16Z" fill="#323232"/>
+    <path d="M21 20L16 20L8 20L7 20C5.11438 20 4.17157 20 3.58579 19.4142C3 18.8284 3 17.8856 3 16L3 9C3 7.89543 3.89543 7 5 7V7" stroke="#323232" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M9.91501 10.8429C9.35081 11.3884 9 12.1532 9 12.9999C9 14.6568 10.3431 15.9999 12 15.9999C13.0435 15.9999 13.9625 15.4672 14.5 14.6588" stroke="#323232" stroke-width="2"/>
+    <path d="M3 5L21 20" stroke="#323232" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M21 16L21 9.60555C21 9.04256 21 8.76107 20.9437 8.52887C20.7673 7.801 20.199 7.2327 19.4711 7.05628C19.2389 7 18.9574 7 18.3944 7V7C18.079 7 17.9213 7 17.7739 6.9779C17.3177 6.90952 16.8991 6.6855 16.5891 6.34382C16.4889 6.23342 16.4015 6.1022 16.2265 5.83975L16 5.5C15.6036 4.90544 15.4054 4.60816 15.1345 4.40367C14.9691 4.27879 14.7852 4.18039 14.5895 4.112C14.2691 4 13.9118 4 13.1972 4L9.90139 4C9.33825 4 8.81237 4.28144 8.5 4.75V4.75L8.25 5.125" stroke="#323232" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol></svg>
   <div class="d-flex h-100">
     <div class="container-fluid d-flex flex-column">
       <div class="row d-flex h-100">
-        <div class="col-4 d-flex flex-column overflow-y h-100">
-          <div>
+        <div class="col-4 d-flex flex-column h-100">
+          <div class="position-relative">
             <h2 class="title">Nombre d'observations<br>par année</h2>
             <!-- Chart component -->
             <canvas id="chartJsBarChart" width="500" height="300" aria-label="Graphique en barres" role="img"></canvas>
+            <div id="chartSpinner" class="loading-overlay d-none">
+              <div class="spinner-border text-light" role="status" aria-label="Chargement"></div>
+            </div>
           </div>
           <!-- Taxa list component -->
-           <h2 class="title">Liste des espèces</h2>
-          <div id="taxaList" class="list-group h-100 overflow-auto" style="max-height: 100% !important;"></div>
+          <h2 class="title">Liste des espèces</h2>
+          <div id="taxaList" class="list-group flex-fill overflow-auto"></div>
         </div>
         <div class="col-8 px-0 d-flex flex-column">
           <h2 class="title">Nombre d'observations<br>par département</h2>
           <!-- Map component -->
-          <div id="map" class="custom-popup" style="flex: 1 1 0; min-height: 0;"></div>
+          <div id="map" class="custom-popup position-relative" style="flex: 1 1 0; min-height: 0;">
+            <div id="mapSpinner" class="loading-overlay d-none">
+              <div class="spinner-border text-light" role="status" aria-label="Chargement"></div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -111,21 +166,27 @@
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     }[c]));
   }
-  // url Updated
+  // fetch wrapper with HTTP error handling
+  const fetchJson = async (url, options = {}) => {
+    const response = await fetch(url, options)
+    if (!response.ok) {
+      throw new Error(`Erreur HTTP ${response.status} sur ${url}`)
+    }
+    return response.json()
+  }
+  // url Updated (no page reload)
   const urlUpdate = () => {
     const paramsObject = removeEmpty({ cd_nom: cdNom, id_program: idProgram })
     const params = new URLSearchParams(paramsObject)
     const currentParams =  new URLSearchParams(location.search)
     if (!currentParams.has('id_program')) {
-      location.search = params;
+      history.replaceState(paramsObject, title, `?${params}`);
     }
-    
-    //history.pushState(paramsObject, cdNom, `?${params}`);
   }
 
   // Update document title
   const titleUpdate = () => {
-    const taxon = taxaList.filter(e => e.cd_nom == cdNom)[0]
+    const taxon = taxaList?.filter(e => e.cd_nom == cdNom)[0]
     document.title = [title, taxon?.nom_francais].filter(i => i !== undefined).join(' - ')
   }
   // species selector on list
@@ -147,8 +208,7 @@
   // INFO: get species info (french name, scientific name, media urls, etc.)
   const initTaxaList = async () => {
     const taxonDetailsUrl = `${baseApiUrl}/api/taxonomy/lists/{{taxonomy_list}}/species`
-    const taxonDetailsResponse = await fetch(taxonDetailsUrl)
-    taxaList = await taxonDetailsResponse.json()
+    taxaList = await fetchJson(taxonDetailsUrl)
   }
   // Program data
 
@@ -157,6 +217,9 @@
   const loadProgramData = async () => {
     const programDetailsUrl = `${baseApiUrl}/api/programs/${idProgram}`
     const programDetailsResponse = await fetch(programDetailsUrl)
+    if (!programDetailsResponse.ok) {
+      throw new Error(`Erreur HTTP ${programDetailsResponse.status} sur ${programDetailsUrl}`)
+    }
     const style = (feature) => {
       return {
         fillColor: 'white',
@@ -186,10 +249,11 @@
       attribution: '&copy; <a href="https://www.stadiamaps.com/" target="_blank">Stadia Maps</a> &copy; <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       ext: 'png'
     }).addTo(map)
+    window.addEventListener('resize', () => map.invalidateSize())
   }
 
   // map data loading
-  const loadMapData = () => {
+  const loadMapData = (signal) => {
     const getColor = (d) => {
       return d > 100 ? '#800026' : d > 50 ? '#BD0026' : d > 20 ? '#E31A1C' : d > 10 ? '#FC4E2A' : d > 5 ? '#FD8D3C' : d > 2 ? '#FEB24C' : d >= 1 ? '#FED976' : '#DDDDDD'
     }
@@ -226,7 +290,7 @@
 
     const onEachFeature = (feature, layer) => {
       layer.bindPopup(
-        `<h5>${escapeHtml(feature.properties.area_name)}</h5>
+        `<h5 class="title">${escapeHtml(feature.properties.area_name)}</h5>
           <p>
             <dl>
               <dt>Nombre de taxons</dt>
@@ -242,20 +306,27 @@
     const getData = async () => {
       const params = new URLSearchParams(removeEmpty({ cd_nom: cdNom, id_type: idAreaType, id_program: idProgram }))
       const url = `${baseApiUrl}/api/results/synthesis/map?${params}`
-      const response = await fetch(url)
-      const geojsonFeature = await response.json()
+      const geojsonFeature = await fetchJson(url, { signal })
       if (areas) {
         map.removeLayer(areas)
       }
-      areas = L.geoJSON(geojsonFeature, { style: style, onEachFeature: onEachFeature })
+      areas = L.geoJSON(geojsonFeature, {
+        style: style,
+        onEachFeature: onEachFeature
+      })
+      areas.on({
+        mouseover: highlightFeature,
+        mouseout: resetHighlight,
+        click: zoomToFeature
+      })
       map.addLayer(areas)
       map.fitBounds(areas.getBounds())
     }
-    getData()
+    return getData()
   }
 
   // INFO: Chart component
-  const chartJsBarChart = () => {
+  const chartJsBarChart = (signal) => {
     const config = (items) => {
       return {
         type: 'bar',
@@ -286,26 +357,36 @@
     const getData = async () => {
       const params = new URLSearchParams(removeEmpty({ cd_nom: cdNom, id_program: idProgram }))
       const url = `${baseApiUrl}/api/results/synthesis/chart?${params}`
-      const response = await fetch(url)
-      const jsonResp = await response.json()
+      const jsonResp = await fetchJson(url, { signal })
       const tmpChart = Chart.getChart('chartJsBarChart');
       if (tmpChart) {
         tmpChart.destroy()
       }
+      if (!jsonResp.length) {
+        return
+      }
       new Chart(document.getElementById('chartJsBarChart'), config(jsonResp))
     }
 
-    getData()
+    return getData()
   }
 
   // INFO: Species list component
+  window.showNoPhotoThumb = (img) => {
+    img.outerHTML = '<div class="taxon-thumb-placeholder"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#svgrepo-507969" /></svg></div>'
+  }
+  const formatDate = (d) => {
+    const date = new Date(d)
+    const lang = document.documentElement.lang || 'fr-FR'
+    return isNaN(date) ? d : date.toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' })
+  }
   const genList = async () => {
     const div = document.getElementById('taxaList')
     const params = new URLSearchParams(removeEmpty({ id_program: idProgram }))
     const url = `${baseApiUrl}/api/results/synthesis/list?${params}`
 
-    const response = await fetch(url)
-    const jsonResp = await response.json()
+    const jsonResp = await fetchJson(url)
+    div.innerHTML = ''
 
     jsonResp.sort((a, b) => {
       const tax_a = a.nom_vern ? a.nom_vern : a.lb_nom;
@@ -313,7 +394,7 @@
       return tax_a.localeCompare(tax_b);
     })
     jsonResp.forEach(i => {
-      const taxon = taxaList.filter(e => e.cd_nom == i.cd_nom)[0]
+      const taxon = taxaList?.filter(e => e.cd_nom == i.cd_nom)[0]
       const a = document.createElement('a')
       a.setAttribute('class', `list-group-item list-group-item-action flex-column align-items-start ${i.cd_nom === parseInt(cdNom) ? 'active' : ''}`);
       a.setAttribute('data-id', i.cd_nom)
@@ -321,19 +402,19 @@
       a.addEventListener('click', (e) => { e.preventDefault(); speciesSelector(a); })
 
       const mediaId = taxon?.medias?.[0]?.id_media
-      const imgSrc = mediaId
-        ? `${baseTaxhubApiUrl}/tmedias/thumbnail/${mediaId}?h=80`
-        : 'data:image/gif;base64,R0lGODlhAQABAAAAACw='
+      const thumb = mediaId
+        ? `<img class="taxon-thumb" src="${baseTaxhubApiUrl}/tmedias/thumbnail/${mediaId}?h=100" alt="photo de ${escapeHtml(i.nom_vern || i.lb_nom)}" loading="lazy" onerror="showNoPhotoThumb(this)">`
+        : `<div class="taxon-thumb-placeholder"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#svgrepo-507969" /></svg></div>`
       a.innerHTML = `
         <div class="d-flex">
   <div class="flex-shrink-0">
-    <img class="img-thumbnail" src="${imgSrc}" width="80" height="80" alt="photo de ${escapeHtml(i.nom_vern || i.lb_nom)}" loading="lazy" onerror="this.style.visibility='hidden'">
+    ${thumb}
   </div>
   <div class="flex-grow-1 ms-3">
     <h5 class="mb-1">${escapeHtml(i.nom_vern)}</h5>
             <small>${escapeHtml(i.lb_nom)}</small>
             <p class="mb-1">Espèce observée <strong>${escapeHtml(i.count_occtax)}</strong> fois</p>
-            <small>Dernière observation le ${escapeHtml(i.last_data)}</small>
+            <small>Dernière observation le ${escapeHtml(formatDate(i.last_data))}</small>
   </div>
 </div>
         `;
@@ -343,10 +424,33 @@
   }
 
 
-  // INFO: map and chart data generator
+  // INFO: map and chart data generator (aborts previous requests to avoid race conditions)
+  let dataAbortController = null
   const genData = () => {
-    chartJsBarChart()
-    loadMapData()
+    if (dataAbortController) {
+      dataAbortController.abort()
+    }
+    dataAbortController = new AbortController()
+    const signal = dataAbortController.signal
+    const ignoreAbort = (err) => {
+      if (err.name !== 'AbortError') {
+        console.error(err)
+      }
+    }
+    const chartSpinner = document.getElementById('chartSpinner')
+    const mapSpinner = document.getElementById('mapSpinner')
+    chartSpinner.classList.remove('d-none')
+    mapSpinner.classList.remove('d-none')
+    Promise.allSettled([chartJsBarChart(signal), loadMapData(signal)])
+      .then((results) => {
+        chartSpinner.classList.add('d-none')
+        mapSpinner.classList.add('d-none')
+        results.forEach((r) => {
+          if (r.status === 'rejected') {
+            ignoreAbort(r.reason)
+          }
+        })
+      })
   }
 
 
@@ -355,14 +459,16 @@
     const url = new URL(window.location);
     const searchParams = new URLSearchParams(url.search);
     cdNom = searchParams.get('cd_nom')
-    idProgram = searchParams.get('id_program') || idProgram
+    idProgram = parseInt(searchParams.get('id_program')) || idProgram
     urlUpdate()
     initMap()
-    initTaxaList().then(() => {
-      loadProgramData()
-      genList()
-      genData()
-    })
+    initTaxaList()
+      .then(() => {
+        loadProgramData()
+        genList()
+        genData()
+      })
+      .catch((err) => console.error('Erreur lors du chargement initial', err))
   })
 </script>
 

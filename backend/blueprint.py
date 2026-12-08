@@ -6,8 +6,7 @@ from geojson import Feature, FeatureCollection
 from gncitizen.core.commons.models import ProgramsModel, TModules
 from gncitizen.core.observations.models import ObservationModel
 from gncitizen.core.taxonomy.models import Taxref
-from gncitizen.utils.env import API_TAXHUB, app_conf
-from gncitizen.utils.helpers import get_filter_by_args
+from gncitizen.utils.env import API_TAXHUB
 from server import db
 from sqlalchemy.sql.expression import and_, column, distinct, func
 from utils_flask_sqla.response import json_resp
@@ -46,7 +45,7 @@ def index():
     if id_program:
         taxonomy_list = (
             ProgramsModel.query.filter(
-                *get_filter_by_args(ProgramsModel, request.args)
+                ProgramsModel.id_program == id_program
             ).first()
         ).taxonomy_list
     return render_template(
