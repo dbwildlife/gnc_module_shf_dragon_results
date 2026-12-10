@@ -19,7 +19,7 @@
         height: 100%;
         max-height: 100%;
         overflow: hidden;
-        border-radius: 5px;
+        border-radius: 10px;
       }
       
       .custom-popup .leaflet-popup-content-wrapper {
@@ -283,12 +283,12 @@
       const onEachFeature = (feature, layer) => {
         layer.bindPopup(
           `<h5 class="title">${escapeHtml(feature.properties.area_name)}</h5>
-                  <p>
-                    <dl>
-                      <dt>Nombre moyen de salamandre observées par passage</dt>
-                      <dd>${feature.properties.avg_count} individus (${feature.properties.count_occtax} passage${feature.properties.count_occtax > 1 ? 's' : ''})</dd>
-                    </dl>
-                  </p>`
+                      <p>
+                        <dl>
+                          <dt>Nombre moyen de salamandre observées par passage</dt>
+                          <dd>${feature.properties.avg_count} individus (${feature.properties.count_occtax} passage${feature.properties.count_occtax > 1 ? 's' : ''})</dd>
+                        </dl>
+                      </p>`
         )
       }
     
