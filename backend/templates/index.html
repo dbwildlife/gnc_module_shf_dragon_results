@@ -158,11 +158,11 @@
   let cdNom
   let idProgram = parseInt('{{default_program}}')
   let areas
+  let programGeoJSON
   let taxaList
   let programDetails
   let title
   const baseApiUrl = location.origin
-  //const baseApiUrl = 'https://gncitizen.demo.targezed.net'
   const idAreaType = parseInt('{{area_type}}')
   const baseTaxhubApiUrl = '{{api_taxhub}}'
 
@@ -243,9 +243,17 @@
       }
     }
     programDetails = await programDetailsResponse.json()
-    const programGeoJSON = L.geoJSON(programDetails, { style: style })
+    programGeoJSON = L.geoJSON(programDetails, { style: style })
 
     map.addLayer(programGeoJSON)
+    map.fitBounds(programGeoJSON.getBounds())
+    map.setMaxBounds(programGeoJSON.getBounds())
+    map.dragging.disable()
+    map.scrollWheelZoom.disable()
+    map.doubleClickZoom.disable()
+    map.boxZoom.disable()
+    map.keyboard.disable()
+    map.touchZoom.disable()
     title = programDetails.features[0].properties.title
     titleUpdate()
   }
@@ -253,14 +261,10 @@
   // init leaflet map
   const initMap = () => {
     map = L.map('map').setView([48.84435, 2.35588], 16)
-    const tileLayerUrl='https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.{ext}'
-    //const tileLayerUrl = '//a.tile.openstreetmap.fr/hot/{z}/{x}/{y}{r}.{ext}'
-    L.tileLayer(tileLayerUrl, {
-      minZoom: 0,
-      maxZoom: 20,
-      attribution: '&copy; <a href="https://www.stadiamaps.com/" target="_blank">Stadia Maps</a> &copy; <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-      ext: 'png'
-    }).addTo(map)
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
+      maxZoom: 16
+    }).addTo(map);
     window.addEventListener('resize', () => map.invalidateSize())
   }
 
@@ -296,9 +300,9 @@
         areas.resetStyle(e.target)
       }
     }
-    const zoomToFeature = (e) => {
-      map.fitBounds(e.target.getBounds())
-    }
+    //const zoomToFeature = (e) => {
+    //  map.fitBounds(e.target.getBounds())
+    //}
 
     const onEachFeature = (feature, layer) => {
       layer.bindPopup(
@@ -329,10 +333,9 @@
       areas.on({
         mouseover: highlightFeature,
         mouseout: resetHighlight,
-        click: zoomToFeature
+        //click: zoomToFeature
       })
       map.addLayer(areas)
-      map.fitBounds(areas.getBounds())
     }
     return getData()
   }
