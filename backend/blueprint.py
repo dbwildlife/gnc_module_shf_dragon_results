@@ -225,10 +225,21 @@ def get_chart_synthesis_classified_areas():
     id_type = _get_int_arg("id_type", _default_area_type_id())
     n = _get_int_arg("n", 10)
 
-    query = (
+    ranked = (
         db.session.query(
-            LAreas.area_name.label("label"),
-            func.max(ObservationModel.count).label("max_count"),
+            LAreas.id_area.label("id_area"),
+            LAreas.area_name.label("area_name"),
+            ObservationModel.count.label("obs_count"),
+            ObservationModel.date.label("obs_date"),
+            func.row_number()
+            .over(
+                partition_by=LAreas.id_area,
+                order_by=(
+                    ObservationModel.count.desc(),
+                    ObservationModel.date.desc(),
+                ),
+            )
+            .label("rn"),
         )
         .select_from(LAreas)
         .filter(LAreas.id_type == id_type)
@@ -241,12 +252,21 @@ def get_chart_synthesis_classified_areas():
                 func.extract("year", ObservationModel.date) >= start_year,
             ),
         )
-        .group_by(LAreas.id_area, LAreas.area_name)
     )
 
-    query = _apply_observation_filters(query, id_program=id_program, cd_nom=cd_nom)
+    ranked = _apply_observation_filters(ranked, id_program=id_program, cd_nom=cd_nom)
+    ranked = ranked.subquery()
 
-    query = query.order_by(func.max(ObservationModel.count).desc()).limit(n)
+    query = (
+        db.session.query(
+            ranked.c.area_name.label("label"),
+            ranked.c.obs_count.label("max_count"),
+            ranked.c.obs_date.label("max_date"),
+        )
+        .filter(ranked.c.rn == 1)
+        .order_by(ranked.c.obs_count.desc())
+        .limit(n)
+    )
     return jsonify([item._asdict() for item in query.all()])
 
 
