@@ -30,6 +30,7 @@
       height: 100%;
       max-height: 100%;
       overflow: hidden;
+      border-radius: 5px;
     }
 
     .custom-popup .leaflet-popup-content-wrapper {
@@ -399,6 +400,9 @@
   }
   const genList = async () => {
     const div = document.getElementById('taxaList')
+    if (!div) {
+      return
+    }
     const params = new URLSearchParams(removeEmpty({ id_program: idProgram }))
     const url = `${baseApiUrl}/api/results/synthesis/list?${params}`
 

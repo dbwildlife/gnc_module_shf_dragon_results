@@ -1,473 +1,406 @@
 <!DOCTYPE html>
 <html lang="fr" data-bs-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#1a1d20" />
+    <title>Résultats de synthese</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <link href="https://fonts.cdnfonts.com/css/titan-one" rel="stylesheet" />
 
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#1a1d20" />
-  <title>Résultats de synthese</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"
-    integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <link href="https://fonts.cdnfonts.com/css/titan-one" rel="stylesheet">
-                
-  <style>
-    body {
-      background-color: #121212;
-    }
+    <style>
+      body {
+        background-color: #121212;
+      }
+      
+      #map {
+        width: 100%;
+        height: 100%;
+        max-height: 100%;
+        overflow: hidden;
+        border-radius: 5px;
+      }
+      
+      .custom-popup .leaflet-popup-content-wrapper {
+        background: #2c3e50;
+        color: #fff;
+        border-radius: 0px;
+      }
+      
+      .custom-popup .leaflet-popup-content-wrapper a {
+        color: rgba(255, 255, 255, 0.1);
+      }
+      
+      .custom-popup .leaflet-popup-tip-container {
+        width: 30px;
+        height: 15px;
+      }
+      
+      .custom-popup .leaflet-popup-tip {
+        background: transparent;
+        border: none;
+        box-shadow: none;
+      }
+      
+      .title {
+        color: #fabc8f;
+        font-family: 'Titan One', sans-serif;
+      }
+      
+      .loading-overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.35);
+        z-index: 1100;
+      }
+      
+      .taxon-thumb,
+      .taxon-thumb-placeholder {
+        display: block;
+        height: 100px;
+        aspect-ratio: 1 / 1;
+        width: auto;
+        margin: 0;
+        padding: 0;
+        border: none;
+        border-radius: 0;
+        object-fit: cover;
+      }
+      
+      .taxon-thumb-placeholder {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(255, 255, 255, 0.05);
+      }
+      
+      .taxon-thumb-placeholder svg {
+        width: 40%;
+        height: 40%;
+      }
+      
+      .chart-wrapper {
+        flex: 1 1 0;
+        min-height: 0;
+        position: relative;
+      }
+    </style>
+  </head>
 
-    .wrapper {
-      flex: 1;
-    }
-
-    .toast {
-      z-index: 100000;
-    }
-
-    #map {
-      width: 100%;
-      height: 100%;
-      max-height: 100%;
-      overflow: hidden;
-    }
-
-    .custom-popup .leaflet-popup-content-wrapper {
-      background: #2c3e50;
-      color: #fff;
-      border-radius: 0px;
-    }
-
-    .custom-popup .leaflet-popup-content-wrapper a {
-      color: rgba(255, 255, 255, 0.1);
-    }
-
-    .custom-popup .leaflet-popup-tip-container {
-      width: 30px;
-      height: 15px;
-    }
-
-    .custom-popup .leaflet-popup-tip {
-      background: transparent;
-      border: none;
-      box-shadow: none;
-    }
-
-    .title {
-      color: #FABC8F;
-      font-family: 'Titan One', sans-serif;
-    }
-
-    .loading-overlay {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: rgba(0, 0, 0, 0.35);
-      z-index: 1100;
-    }
-
-    .taxon-thumb,
-    .taxon-thumb-placeholder {
-      display: block;
-      height: 100px;
-      aspect-ratio: 1 / 1;
-      width: auto;
-      margin: 0;
-      padding: 0;
-      border: none;
-      border-radius: 0;
-      object-fit: cover;
-    }
-
-    .taxon-thumb-placeholder {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: rgba(255, 255, 255, 0.05);
-    }
-
-    .taxon-thumb-placeholder svg {
-      width: 40%;
-      height: 40%;
-    }
-
-    #taxaList {
-      min-height: 0;
-    }
-
-    #taxaList .list-group-item:nth-child(odd):not(.active):not(:hover) {
-      background-color: #1a1d20;
-    }
-
-    #taxaList .list-group-item:nth-child(even):not(.active):not(:hover) {
-      background-color: #262b31;
-    }
-
-    .chart-wrapper {
-      flex: 1 1 0;
-      min-height: 0;
-      position: relative;
-    }
-  </style>
-</head>
-
-<body class="d-flex flex-column vh-100">
-  <div class="d-flex h-100">
-    <div class="container-fluid d-flex flex-column">
-      <div class="row d-flex h-100 gx-5">
-        <div class="col-6 pe-0 d-flex flex-column">
-          <h2 class="title">Nombre moyen de salamandres<br>observées en un passage depuis 2020</h2>
-          <!-- Map component -->
-          <div id="map" class="custom-popup position-relative" style="flex: 1 1 0; min-height: 0;">
-            <div id="mapSpinner" class="loading-overlay d-none">
-              <div class="spinner-border text-light" role="status" aria-label="Chargement"></div>
+  <body class="d-flex flex-column vh-100">
+    <div class="d-flex h-100">
+      <div class="container-fluid d-flex flex-column">
+        <div class="row d-flex h-100 gx-5">
+          <div class="col-6 pe-0 d-flex flex-column">
+            <h2 class="title">Nombre moyen de salamandres<br />observées en un passage depuis 2020</h2>
+            <!-- Map component -->
+            <div id="map" class="custom-popup position-relative" style="flex: 1 1 0; min-height: 0;">
+              <div id="mapSpinner" class="loading-overlay d-none">
+                <div class="spinner-border text-light" role="status" aria-label="Chargement"></div>
+              </div>
             </div>
           </div>
-        </div>
-        <div class="col-6 d-flex flex-column h-100">
-          <div class="position-relative d-flex flex-column flex-fill" style="min-height: 0;">
-            <h2 class="title">Départements avec le plus de<br>Salamandres observées en un passage</h2>
-            <!-- Chart component -->
-            <div class="chart-wrapper">
-              <canvas id="chartJsBarChart" aria-label="Graphique en barres" role="img"></canvas>
-            </div>
-            <div id="chartSpinner" class="loading-overlay d-none">
-              <div class="spinner-border text-light" role="status" aria-label="Chargement"></div>
+          <div class="col-6 d-flex flex-column h-100">
+            <div class="position-relative d-flex flex-column flex-fill" style="min-height: 0;">
+              <h2 class="title">Départements avec le plus de<br />Salamandres observées en un passage</h2>
+              <!-- Chart component -->
+              <div class="chart-wrapper">
+                <canvas id="chartJsBarChart" aria-label="Graphique en barres" role="img"></canvas>
+              </div>
+              <div id="chartSpinner" class="loading-overlay d-none">
+                <div class="spinner-border text-light" role="status" aria-label="Chargement"></div>
+              </div>
             </div>
           </div>
         </div>
       </div>
     </div>
-  </div>
-</body>
+  </body>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"
-  integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL" crossorigin="anonymous"></script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 
-<script>
-  // declare common variables
-  let map
-  let cdNom
-  let idProgram = parseInt('{{default_program}}')
-  let areas
-  let taxaList
-  let programDetails
-  let title
-  const baseApiUrl = location.origin
-  //const baseApiUrl = 'https://gncitizen.demo.targezed.net'
-  const idAreaType = parseInt('{{area_type}}')
-  const baseTaxhubApiUrl = '{{api_taxhub}}'
-
-  // INFO: Some app tools
-
-  // url Query strings cleaner > remove keys with null values
-  const removeEmpty = (obj) => {
-    return Object.fromEntries(Object.entries(obj).filter(([_, v]) => v != null));
-  }
-  // escape HTML to prevent XSS from API data
-  const escapeHtml = (str) => {
-    return String(str ?? '').replace(/[&<>"']/g, (c) => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    }[c]));
-  }
-  // fetch wrapper with HTTP error handling
-  const fetchJson = async (url, options = {}) => {
-    const response = await fetch(url, options)
-    if (!response.ok) {
-      throw new Error(`Erreur HTTP ${response.status} sur ${url}`)
+  <script>
+    // declare common variables
+    let map
+    let cdNom
+    let idProgram = parseInt('{{default_program}}')
+    let areas
+    let taxaList
+    let programDetails
+    let title
+    const baseApiUrl = location.origin
+    const idAreaType = parseInt('{{area_type}}')
+    const baseTaxhubApiUrl = '{{api_taxhub}}'
+    
+    // INFO: Some app tools
+    
+    // url Query strings cleaner > remove keys with null values
+    const removeEmpty = (obj) => {
+      return Object.fromEntries(Object.entries(obj).filter(([_, v]) => v != null))
     }
-    return response.json()
-  }
-  // url Updated (no page reload)
-  const urlUpdate = () => {
-    const paramsObject = removeEmpty({ cd_nom: cdNom, id_program: idProgram })
-    const params = new URLSearchParams(paramsObject)
-    const currentParams =  new URLSearchParams(location.search)
-    if (!currentParams.has('id_program')) {
-      history.replaceState(paramsObject, title, `?${params}`);
-    }
-  }
-
-  // Update document title
-  const titleUpdate = () => {
-    const taxon = taxaList?.filter(e => e.cd_nom == cdNom)[0]
-    document.title = [title, taxon?.nom_francais].filter(i => i !== undefined).join(' - ')
-  }
-  // species selector on list
-  const speciesSelector = (d) => {
-    document.querySelectorAll(`[data-id]`)?.forEach(element => element.classList.remove("active"))
-    if (d.getAttribute("data-id") === cdNom) {
-      cdNom = null;
-    } else {
-      cdNom = d.getAttribute("data-id")
-      d.classList.add('active')
-    }
-    const paramsObject = removeEmpty({ cd_nom: cdNom, id_program: idProgram })
-    const params = new URLSearchParams(paramsObject)
-    titleUpdate()
-    history.pushState(paramsObject, title, `?${params}`);
-    genData();
-  }
-
-  // INFO: get species info (french name, scientific name, media urls, etc.)
-  const initTaxaList = async () => {
-    const taxonDetailsUrl = `${baseApiUrl}/api/taxonomy/lists/{{taxonomy_list}}/species`
-    taxaList = await fetchJson(taxonDetailsUrl)
-  }
-  // Program data
-
-
-  // INFO: Map component
-  const loadProgramData = async () => {
-    const programDetailsUrl = `${baseApiUrl}/api/programs/${idProgram}`
-    const programDetailsResponse = await fetch(programDetailsUrl)
-    if (!programDetailsResponse.ok) {
-      throw new Error(`Erreur HTTP ${programDetailsResponse.status} sur ${programDetailsUrl}`)
-    }
-    const style = (feature) => {
-      return {
-        fillColor: 'white',
-        weight: 2,
-        opacity: 1,
-        color: 'red',
-        dashArray: '2',
-        fillOpacity: 0
-      }
-    }
-    programDetails = await programDetailsResponse.json()
-    const programGeoJSON = L.geoJSON(programDetails, { style: style })
-
-    map.addLayer(programGeoJSON)
-    map.fitBounds(programGeoJSON.getBounds())
-    map.setMaxBounds(programGeoJSON.getBounds())
-    map.dragging.disable()
-    map.scrollWheelZoom.disable()
-    map.doubleClickZoom.disable()
-    map.boxZoom.disable()
-    map.keyboard.disable()
-    map.touchZoom.disable()
-    title = programDetails.features[0].properties.title
-    titleUpdate()
-  }
-
-  // init leaflet map
-  const initMap = () => {
-    map = L.map('map').setView([48.84435, 2.35588], 16)
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-      attribution: 'Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
-      maxZoom: 16
-    }).addTo(map);
-    window.addEventListener('resize', () => map.invalidateSize())
-  }
-
-  // map data loading
-  const loadMapData = (signal) => {
-    const getColor = (d) => {
-      return d > 100 ? '#800026' : d > 50 ? '#BD0026' : d > 20 ? '#E31A1C' : d > 10 ? '#FC4E2A' : d > 5 ? '#FD8D3C' : d > 2 ? '#FEB24C' : d >= 1 ? '#FED976' : '#DDDDDD'
-    }
-    const style = (feature) => {
-      return {
-        fillColor: getColor(feature.properties.avg_count),
-        weight: 1,
-        opacity: 1,
-        color: 'white',
-        dashArray: '0',
-        fillOpacity: 0.7
-      }
-    }
-    const highlightFeature = (e) => {
-      var layer = e.target
-
-      layer.setStyle({
-        weight: 2,
-        color: '#666',
-        dashArray: '',
-        fillOpacity: 0.7
-      })
-
-      layer.bringToFront()
-    }
-    const resetHighlight = (e) => {
-      if (areas) {
-        areas.resetStyle(e.target)
-      }
-    }
-    const zoomToFeature = (e) => {
-      map.fitBounds(e.target.getBounds())
-    }
-
-    const onEachFeature = (feature, layer) => {
-      layer.bindPopup(
-        `<h5 class="title">${escapeHtml(feature.properties.area_name)}</h5>
-          <p>
-            <dl>
-              <dt>Nombre moyen de salamandre observées par passage</dt>
-              <dd>${feature.properties.avg_count} individus (${feature.properties.count_occtax} passage${feature.properties.count_occtax > 1 ? 's' : ''})</dd>
-            </dl>
-          </p>`
+    // escape HTML to prevent XSS from API data
+    const escapeHtml = (str) => {
+      return String(str ?? '').replace(
+        /[&<>"']/g,
+        (c) =>
+          ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+          }[c])
       )
     }
-
-
-    const getData = async () => {
-      const params = new URLSearchParams(removeEmpty({ cd_nom: cdNom, id_type: idAreaType, id_program: idProgram, start_year: 2020 }))
-      const url = `${baseApiUrl}/api/results/synthesis/map?${params}`
-      const geojsonFeature = await fetchJson(url, { signal })
-      if (areas) {
-        map.removeLayer(areas)
+    // fetch wrapper with HTTP error handling
+    const fetchJson = async (url, options = {}) => {
+      const response = await fetch(url, options)
+      if (!response.ok) {
+        throw new Error(`Erreur HTTP ${response.status} sur ${url}`)
       }
-      areas = L.geoJSON(geojsonFeature, {
-        style: style,
-        onEachFeature: onEachFeature
-      })
-      areas.on({
-        mouseover: highlightFeature,
-        mouseout: resetHighlight,
-        click: zoomToFeature
-      })
-      map.addLayer(areas)
-      //map.fitBounds(areas.getBounds())
+      return response.json()
     }
-    return getData()
-  }
-
-  // INFO: Chart component
-  const chartJsBarChart = (signal) => {
-    const config = (items) => {
-      return {
-        type: 'bar',
-        data: {
-          labels: items.map((i) => i.label),
-          datasets: [{
-            label: "Nombre maximal d'individus observés",
-            data: items.map((i) => i.max_count),
-            backgroundColor: '#e96356',
-            borderRadius: 6
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          scales: {
-            y: {
-              beginAtZero: true
-            }
+    // url Updated (no page reload)
+    const urlUpdate = () => {
+      const paramsObject = removeEmpty({ cd_nom: cdNom, id_program: idProgram })
+      const params = new URLSearchParams(paramsObject)
+      const currentParams = new URLSearchParams(location.search)
+      if (!currentParams.has('id_program')) {
+        history.replaceState(paramsObject, title, `?${params}`)
+      }
+    }
+    
+    // Update document title
+    const titleUpdate = () => {
+      const taxon = taxaList?.filter((e) => e.cd_nom == cdNom)[0]
+      document.title = [title, taxon?.nom_francais].filter((i) => i !== undefined).join(' - ')
+    }
+    // species selector on list
+    const speciesSelector = (d) => {
+      document.querySelectorAll(`[data-id]`)?.forEach((element) => element.classList.remove('active'))
+      if (d.getAttribute('data-id') === cdNom) {
+        cdNom = null
+      } else {
+        cdNom = d.getAttribute('data-id')
+        d.classList.add('active')
+      }
+      const paramsObject = removeEmpty({ cd_nom: cdNom, id_program: idProgram })
+      const params = new URLSearchParams(paramsObject)
+      titleUpdate()
+      history.pushState(paramsObject, title, `?${params}`)
+      genData()
+    }
+    
+    // INFO: get species info (french name, scientific name, media urls, etc.)
+    const initTaxaList = async () => {
+      const taxonDetailsUrl = `${baseApiUrl}/api/taxonomy/lists/{{taxonomy_list}}/species`
+      taxaList = await fetchJson(taxonDetailsUrl)
+    }
+    // INFO: Map component
+    const loadProgramData = async () => {
+      const programDetailsUrl = `${baseApiUrl}/api/programs/${idProgram}`
+      const programDetailsResponse = await fetch(programDetailsUrl)
+      if (!programDetailsResponse.ok) {
+        throw new Error(`Erreur HTTP ${programDetailsResponse.status} sur ${programDetailsUrl}`)
+      }
+      const style = (feature) => {
+        return {
+          fillColor: 'white',
+          weight: 2,
+          opacity: 1,
+          color: 'red',
+          dashArray: '2',
+          fillOpacity: 0
+        }
+      }
+      programDetails = await programDetailsResponse.json()
+      const programGeoJSON = L.geoJSON(programDetails, { style: style })
+    
+      map.addLayer(programGeoJSON)
+      map.fitBounds(programGeoJSON.getBounds())
+      map.setMaxBounds(programGeoJSON.getBounds())
+      map.dragging.disable()
+      map.scrollWheelZoom.disable()
+      map.doubleClickZoom.disable()
+      map.boxZoom.disable()
+      map.keyboard.disable()
+      map.touchZoom.disable()
+      title = programDetails.features[0].properties.title
+      titleUpdate()
+    }
+    
+    // init leaflet map
+    const initMap = () => {
+      map = L.map('map').setView([48.84435, 2.35588], 16)
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
+        maxZoom: 16
+      }).addTo(map)
+      window.addEventListener('resize', () => map.invalidateSize())
+    }
+    
+    // map data loading
+    const loadMapData = (signal) => {
+      const getColor = (d) => {
+        return d > 100 ? '#800026' : d > 50 ? '#BD0026' : d > 20 ? '#E31A1C' : d > 10 ? '#FC4E2A' : d > 5 ? '#FD8D3C' : d > 2 ? '#FEB24C' : d >= 1 ? '#FED976' : '#DDDDDD'
+      }
+      const style = (feature) => {
+        return {
+          fillColor: getColor(feature.properties.avg_count),
+          weight: 1,
+          opacity: 1,
+          color: 'white',
+          dashArray: '0',
+          fillOpacity: 0.7
+        }
+      }
+      const highlightFeature = (e) => {
+        var layer = e.target
+    
+        layer.setStyle({
+          weight: 2,
+          color: '#666',
+          dashArray: '',
+          fillOpacity: 0.7
+        })
+    
+        layer.bringToFront()
+      }
+      const resetHighlight = (e) => {
+        if (areas) {
+          areas.resetStyle(e.target)
+        }
+      }
+      const zoomToFeature = (e) => {
+        map.fitBounds(e.target.getBounds())
+      }
+    
+      const onEachFeature = (feature, layer) => {
+        layer.bindPopup(
+          `<h5 class="title">${escapeHtml(feature.properties.area_name)}</h5>
+                  <p>
+                    <dl>
+                      <dt>Nombre moyen de salamandre observées par passage</dt>
+                      <dd>${feature.properties.avg_count} individus (${feature.properties.count_occtax} passage${feature.properties.count_occtax > 1 ? 's' : ''})</dd>
+                    </dl>
+                  </p>`
+        )
+      }
+    
+      const getData = async () => {
+        const params = new URLSearchParams(removeEmpty({ cd_nom: cdNom, id_type: idAreaType, id_program: idProgram, start_year: 2020 }))
+        const url = `${baseApiUrl}/api/results/synthesis/map?${params}`
+        const geojsonFeature = await fetchJson(url, { signal })
+        if (areas) {
+          map.removeLayer(areas)
+        }
+        areas = L.geoJSON(geojsonFeature, {
+          style: style,
+          onEachFeature: onEachFeature
+        })
+        areas.on({
+          mouseover: highlightFeature,
+          mouseout: resetHighlight,
+          click: zoomToFeature
+        })
+        map.addLayer(areas)
+      }
+      return getData()
+    }
+    
+    // INFO: Chart component
+    const chartJsBarChart = (signal) => {
+      const config = (items) => {
+        return {
+          type: 'bar',
+          data: {
+            labels: items.map((i) => i.label),
+            datasets: [
+              {
+                label: "Nombre maximal d'individus observés",
+                data: items.map((i) => i.max_count),
+                backgroundColor: '#e96356',
+                borderRadius: 6
+              }
+            ]
           },
-          plugins: {
-            legend: {
-              onClick: (e) => {
-                // do Nothing
-              },
-              position: 'bottom',
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              y: {
+                beginAtZero: true
+              }
             },
-            tooltip: {
-              callbacks: {
-                afterBody: (tooltipItems) => {
-                  const item = items[tooltipItems[0].dataIndex]
-                  return item && item.max_date
-                    ? `Observé le : ${formatDate(item.max_date)}`
-                    : ''
+            plugins: {
+              legend: {
+                onClick: (e) => {
+                  // do Nothing
+                },
+                position: 'bottom'
+              },
+              tooltip: {
+                callbacks: {
+                  afterBody: (tooltipItems) => {
+                    const item = items[tooltipItems[0].dataIndex]
+                    return item && item.max_date ? `Observé le : ${formatDate(item.max_date)}` : ''
+                  }
                 }
               }
             }
           }
         }
       }
-    }
-    const getData = async () => {
-      const params = new URLSearchParams(removeEmpty({ cd_nom: cdNom, id_program: idProgram, n: 5 }))
-      const url = `${baseApiUrl}/api/results/synthesis/chart/classified_areas?${params}`
-      const jsonResp = await fetchJson(url, { signal })
-      const tmpChart = Chart.getChart('chartJsBarChart');
-      if (tmpChart) {
-        tmpChart.destroy()
+      const getData = async () => {
+        const params = new URLSearchParams(removeEmpty({ cd_nom: cdNom, id_program: idProgram, n: 5 }))
+        const url = `${baseApiUrl}/api/results/synthesis/chart/classified_areas?${params}`
+        const jsonResp = await fetchJson(url, { signal })
+        const tmpChart = Chart.getChart('chartJsBarChart')
+        if (tmpChart) {
+          tmpChart.destroy()
+        }
+        if (!jsonResp.length) {
+          return
+        }
+        new Chart(document.getElementById('chartJsBarChart'), config(jsonResp))
       }
-      if (!jsonResp.length) {
-        return
+    
+      return getData()
+    }
+    
+    // INFO: Species list component
+    window.showNoPhotoThumb = (img) => {
+      img.outerHTML = '<div class="taxon-thumb-placeholder"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#svgrepo-507969" /></svg></div>'
+    }
+    const formatDate = (d) => {
+      const date = new Date(d)
+      const lang = document.documentElement.lang || 'fr-FR'
+      return isNaN(date) ? d : date.toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' })
+    }
+    
+    // INFO: map and chart data generator (aborts previous requests to avoid race conditions)
+    let dataAbortController = null
+    const genData = () => {
+      if (dataAbortController) {
+        dataAbortController.abort()
       }
-      new Chart(document.getElementById('chartJsBarChart'), config(jsonResp))
-    }
-
-    return getData()
-  }
-
-  // INFO: Species list component
-  window.showNoPhotoThumb = (img) => {
-    img.outerHTML = '<div class="taxon-thumb-placeholder"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#svgrepo-507969" /></svg></div>'
-  }
-  const formatDate = (d) => {
-    const date = new Date(d)
-    const lang = document.documentElement.lang || 'fr-FR'
-    return isNaN(date) ? d : date.toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' })
-  }
-  const genList = async () => {
-    const div = document.getElementById('taxaList')
-    const params = new URLSearchParams(removeEmpty({ id_program: idProgram }))
-    const url = `${baseApiUrl}/api/results/synthesis/list?${params}`
-
-    const jsonResp = await fetchJson(url)
-    div.innerHTML = ''
-
-    jsonResp.sort((a, b) => {
-      const tax_a = a.nom_vern ? a.nom_vern : a.lb_nom;
-      const tax_b = b.nom_vern ? b.nom_vern : b.lb_nom;
-      return tax_a.localeCompare(tax_b);
-    })
-    jsonResp.forEach(i => {
-      const taxon = taxaList?.filter(e => e.cd_nom == i.cd_nom)[0]
-      const a = document.createElement('a')
-      a.setAttribute('class', `list-group-item list-group-item-action flex-column align-items-start ${i.cd_nom === parseInt(cdNom) ? 'active' : ''}`);
-      a.setAttribute('data-id', i.cd_nom)
-      a.href = '#'
-      a.addEventListener('click', (e) => { e.preventDefault(); speciesSelector(a); })
-
-      const mediaId = taxon?.medias?.[0]?.id_media
-      const thumb = mediaId
-        ? `<img class="taxon-thumb" src="${baseTaxhubApiUrl}/tmedias/thumbnail/${mediaId}?h=100" alt="photo de ${escapeHtml(i.nom_vern || i.lb_nom)}" loading="lazy" onerror="showNoPhotoThumb(this)">`
-        : `<div class="taxon-thumb-placeholder"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#svgrepo-507969" /></svg></div>`
-      a.innerHTML = `
-        <div class="d-flex">
-  <div class="flex-shrink-0">
-    ${thumb}
-  </div>
-  <div class="flex-grow-1 ms-3">
-    <h5 class="mb-1">${escapeHtml(i.nom_vern)}</h5>
-            <small>${escapeHtml(i.lb_nom)}</small>
-            <p class="mb-1">Espèce observée <strong>${escapeHtml(i.count_occtax)}</strong> fois</p>
-            <small>Dernière observation le ${escapeHtml(formatDate(i.last_data))}</small>
-  </div>
-</div>
-        `;
-      div.appendChild(a);
-    })
-
-  }
-
-
-  // INFO: map and chart data generator (aborts previous requests to avoid race conditions)
-  let dataAbortController = null
-  const genData = () => {
-    if (dataAbortController) {
-      dataAbortController.abort()
-    }
-    dataAbortController = new AbortController()
-    const signal = dataAbortController.signal
-    const ignoreAbort = (err) => {
-      if (err.name !== 'AbortError') {
-        console.error(err)
+      dataAbortController = new AbortController()
+      const signal = dataAbortController.signal
+      const ignoreAbort = (err) => {
+        if (err.name !== 'AbortError') {
+          console.error(err)
+        }
       }
-    }
-    const chartSpinner = document.getElementById('chartSpinner')
-    const mapSpinner = document.getElementById('mapSpinner')
-    chartSpinner.classList.remove('d-none')
-    mapSpinner.classList.remove('d-none')
-    Promise.allSettled([chartJsBarChart(signal), loadMapData(signal)])
-      .then((results) => {
+      const chartSpinner = document.getElementById('chartSpinner')
+      const mapSpinner = document.getElementById('mapSpinner')
+      chartSpinner.classList.remove('d-none')
+      mapSpinner.classList.remove('d-none')
+      Promise.allSettled([chartJsBarChart(signal), loadMapData(signal)]).then((results) => {
         chartSpinner.classList.add('d-none')
         mapSpinner.classList.add('d-none')
         results.forEach((r) => {
@@ -476,26 +409,22 @@
           }
         })
       })
-  }
-
-
-  // INFO: init first loading
-  document.addEventListener('DOMContentLoaded', () => {
-    const url = new URL(window.location);
-    const searchParams = new URLSearchParams(url.search);
-    cdNom = searchParams.get('cd_nom')
-    idProgram = parseInt(searchParams.get('id_program')) || idProgram
-    urlUpdate()
-    initMap()
-    initTaxaList()
-      .then(() => {
-        loadProgramData()
-        genList()
-        genData()
-      })
-      .catch((err) => console.error('Erreur lors du chargement initial', err))
-  })
-</script>
-
-
+    }
+    
+    // INFO: init first loading
+    document.addEventListener('DOMContentLoaded', () => {
+      const url = new URL(window.location)
+      const searchParams = new URLSearchParams(url.search)
+      cdNom = searchParams.get('cd_nom')
+      idProgram = parseInt(searchParams.get('id_program')) || idProgram
+      urlUpdate()
+      initMap()
+      initTaxaList()
+        .then(() => {
+          loadProgramData()
+          genData()
+        })
+        .catch((err) => console.error('Erreur lors du chargement initial', err))
+    })
+  </script>
 </html>
